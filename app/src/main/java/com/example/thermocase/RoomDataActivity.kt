@@ -1,5 +1,6 @@
 package com.example.thermocase
 
+import android.content.Intent
 import android.nfc.NfcAdapter
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
@@ -28,6 +29,7 @@ class RoomDataActivity : AppCompatActivity() {
         val title = findViewById<TextView>(R.id.roomTitle)
         val readingContainer = findViewById<LinearLayout>(R.id.readingContainer)
         val homeButton = findViewById<Button>(R.id.homeButton)
+        val shareButton = findViewById<Button>(R.id.shareButton)   // ← NEW
 
         title.text = roomName
 
@@ -36,6 +38,7 @@ class RoomDataActivity : AppCompatActivity() {
         val rooms = JSONObject(roomsJson!!)
         val readings = rooms.getJSONArray(roomName)
 
+        // Display readings
         for (i in 0 until readings.length()) {
             val r = readings.getJSONObject(i)
             val tv = TextView(this)
@@ -48,6 +51,7 @@ class RoomDataActivity : AppCompatActivity() {
             readingContainer.addView(tv)
         }
 
+        // Charts
         val tempChart = findViewById<LineChart>(R.id.tempChart)
         val humChart = findViewById<LineChart>(R.id.humChart)
 
@@ -88,7 +92,34 @@ class RoomDataActivity : AppCompatActivity() {
         setupChart(tempChart)
         setupChart(humChart)
 
+        // Home button
         homeButton.setOnClickListener { finish() }
+
+        // SHARE BUTTON LOGIC (NEW)
+        shareButton.setOnClickListener {
+            val builder = StringBuilder()
+            builder.append("Room: $roomName\n\n")
+
+            for (i in 0 until readings.length()) {
+                val r = readings.getJSONObject(i)
+                builder.append(
+                    "Temp: ${r.getString("temp")} °C\n" +
+                            "Hum: ${r.getString("hum")} %\n" +
+                            "Time: ${r.getString("time")}\n\n"
+                )
+            }
+
+            shareText(builder.toString())
+        }
+    }
+
+    // NEW FUNCTION
+    private fun shareText(text: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(Intent.createChooser(intent, "Share Room Readings"))
     }
 
     override fun onResume() {
@@ -101,5 +132,6 @@ class RoomDataActivity : AppCompatActivity() {
         NfcAdapter.getDefaultAdapter(this)?.disableForegroundDispatch(this)
     }
 }
+
 
 
