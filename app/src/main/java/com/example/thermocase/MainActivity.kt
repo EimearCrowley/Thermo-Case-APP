@@ -14,11 +14,17 @@ import android.os.Looper
 import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.GravityCompat
+import androidx.drawerlayout.widget.DrawerLayout
+import com.google.android.material.navigation.NavigationView
 import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.charset.Charset
 import java.text.SimpleDateFormat
 import java.util.*
+import android.view.Menu
+import android.view.MenuItem
+
 
 class MainActivity : AppCompatActivity() {
 
@@ -34,10 +40,29 @@ class MainActivity : AppCompatActivity() {
 
     private var isScanning = false
 
+    // Drawer components
+    private lateinit var drawerLayout: DrawerLayout
+    private lateinit var navigationView: NavigationView
+    private lateinit var menuButton: ImageView
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // MUST be first
         setContentView(R.layout.activity_main)
 
+        // Drawer setup
+        drawerLayout = findViewById(R.id.drawerLayout)
+        navigationView = findViewById(R.id.navigationView)
+        menuButton = findViewById(R.id.menuButton)
+
+        menuButton.setOnClickListener {
+            drawerLayout.openDrawer(GravityCompat.START)
+        }
+
+        loadRoomsIntoDrawer()
+
+        // UI setup
         tempValue = findViewById(R.id.tempValue)
         humValue = findViewById(R.id.humValue)
         recordButton = findViewById(R.id.recordButton)
@@ -64,10 +89,51 @@ class MainActivity : AppCompatActivity() {
         recordButton.setOnClickListener { showRoomDialog() }
     }
 
+    // Load rooms into drawer
+    private fun loadRoomsIntoDrawer() {
+        val prefs = getSharedPreferences("rooms", MODE_PRIVATE)
+        val roomsJson = prefs.getString("data", "{}")
+        val rooms = JSONObject(roomsJson!!)
+
+        val menu = navigationView.menu
+        menu.clear()
+
+        val roomNames = rooms.keys().asSequence().toList()
+
+        if (roomNames.isEmpty()) {
+            menu.add("No rooms yet")
+            return
+        }
+
+        for (room in roomNames) {
+            val item = menu.add(R.id.roomGroup, Menu.NONE, Menu.NONE, room)
+            item.setIcon(R.drawable.ic_room)  // adds the icon
+        }
+
+
+        navigationView.setNavigationItemSelectedListener { item ->
+            val roomName = item.title.toString()
+
+            val intent = Intent(this, RoomDataActivity::class.java)
+            intent.putExtra("roomName", roomName)
+            startActivity(intent)
+
+            drawerLayout.closeDrawer(GravityCompat.START)
+            true
+        }
+    }
+
+    override fun onBackPressed() {
+        if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+            drawerLayout.closeDrawer(GravityCompat.START)
+        } else {
+            super.onBackPressed()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
 
-        // Delay foreground dispatch by 1 second to prevent Samsung NFC hijack
         Handler(Looper.getMainLooper()).postDelayed({
             val intent = Intent(this, javaClass).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             val pendingIntent = PendingIntent.getActivity(
